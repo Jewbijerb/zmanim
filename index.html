@@ -185,7 +185,6 @@ body{
   <div class="study" id="study"></div>
 
   <div class="foot">
-    <div id="calcnote">Times calculated on-device · Alter Rebbe method</div>
     <div class="share" id="shareBtn">＋ Add to Home Screen / Share</div>
   </div>
 </div>
@@ -351,13 +350,14 @@ const HOLIRAW="﻿2024-01-25|0|minor|Tu BiShvat|ט״ו בשבט;2024-02-23|0|min
 function fastForDate(rd){ if(!FASTMAP){FASTMAP={};for(const r of HOLIRAW.split(";")){const p=r.split("|");if((p[2]==="fast"||/Tish.?a B.?Av/.test(p[3]))&&!/^Erev/.test(p[3]))FASTMAP[p[0]]={en:p[3],he:p[4],major:/Tish.?a B.?Av/.test(p[3])};}} return FASTMAP[ymd(rd)]||null; }
 function fastTimes(rd,major){const z=zAt(rd);return {begin:major?zAt(rd-1).sunset:z.dawn, end:z.nightfall};}
 /* upcoming — next Yom Tov plus the minor holidays & fasts leading up to it */
-function buildUpcoming(rd,block){
+function buildUpcoming(rd,block,skipFastRd){
   let nextYT=-1;
   for(let i=1;i<420;i++){const d=rd+i; if(block&&block.has(d))continue; const h=hebFromFixed(d);
     if(YOMTOV[h.m+"-"+h.d]){const hp=hebFromFixed(d-1); if(!YOMTOV[hp.m+"-"+hp.d]){nextYT=d;break;}}}
   const horizon=nextYT>0?nextYT:rd+420, out=[];
   for(let d=rd+1; d<horizon && out.length<6; d++){ if(block&&block.has(d))continue;
-    const f=fastForDate(d); if(f){const t=fastTimes(d,f.major); out.push({type:"fast",en:f.en,he:f.he,du:d-rd,disp:mDisp(d),begin:t.begin,end:t.end}); continue;}
+    const f=fastForDate(d); if(f){ if(d===skipFastRd)continue; const t=fastTimes(d,f.major); const bRd=f.major?d-1:d;
+      out.push({type:"fast",en:f.en,he:f.he,du:bRd-rd,beginDisp:mDisp(bRd),endDisp:mDisp(d),sameDay:(bRd===d),begin:t.begin,end:t.end}); continue;}
     const h=hebFromFixed(d), mn=MINOR[h.m+"-"+h.d];
     if(mn){const hp=hebFromFixed(d-1); if(mn!==MINOR[hp.m+"-"+hp.d]) out.push({type:"minor",en:mn,he:MINOR_HE[mn]||"",du:d-rd,disp:mDisp(d)});} }
   if(nextYT>0){const h=hebFromFixed(nextYT), name=YOMTOV[h.m+"-"+h.d]; let e=nextYT; while(isRestrictedRD(e+1))e++;
@@ -369,13 +369,13 @@ function buildUpcoming(rd,block){
 function renderFast(rd,tz){ const el=document.getElementById("fastPanel");
   let f=fastForDate(rd), fRd=rd, erev=false;
   if(!f){ const f2=fastForDate(rd+1); if(f2){ f=f2; fRd=rd+1; erev=true; } }
-  if(!f){el.style.display="none";el.innerHTML="";return false;} el.style.display="block";
+  if(!f){el.style.display="none";el.innerHTML="";return null;} el.style.display="block";
   const t=fastTimes(fRd,f.major);
   const kick=erev?(f.major?"Fast Begins Tonight":"Fast Tomorrow"):"Fast Day";
   el.innerHTML=`<div class="kick fast">${kick}</div><div class="title">${f.en}<span class="he">${f.he}</span></div>`+
     `<div class="prow"><span class="l">Begins</span><span class="v">${fmt(t.begin,tz)}</span><span class="d">${t.begin?wk3(fRd-(f.major?1:0)):""}</span></div>`+
     `<div class="prow end"><span class="l">Fast Ends</span><span class="v">${fmt(t.end,tz)}</span><span class="d">${t.end?wk3(fRd):""}</span></div>`;
-  return true; }
+  return fRd; }
 /* minor holidays (Chanukah incl. all 8 nights, Purim, Tu B'Av, Lag BaOmer, Tu BiShvat, Pesach Sheni) */
 function chanukahNight(rd){ const h=hebFromFixed(rd); if(h.m!==9&&h.m!==10)return 0; const n=rd-hebToFixed(h.y,9,25)+1; return (n>=1&&n<=8)?n:0; }
 function minorInfo(rd){ const cn=chanukahNight(rd); if(cn)return {en:"Chanukah",he:"חנוכה",extra:"Day "+cn+" of 8"};
@@ -387,7 +387,7 @@ function renderMinor(rd,tz){ const el=document.getElementById("minorPanel");
   el.innerHTML=`<div class="kick min">${erev?"Tonight":"Today"}</div><div class="title">${info.en}<span class="he">${info.he}</span></div>`+
     (info.extra?`<div class="par">${info.extra}${erev?" · begins tonight":""}</div>`:"");
   return true; }
-function renderUpcoming(rd,tz,block){ const el=document.getElementById("upcoming"); const list=buildUpcoming(rd,block);
+function renderUpcoming(rd,tz,block,skipFastRd){ const el=document.getElementById("upcoming"); const list=buildUpcoming(rd,block,skipFastRd);
   if(!list.length){el.style.display="none";el.innerHTML="";return;} el.style.display="block";
   let h=`<div class="uc-h">Upcoming</div>`;
   for(const u of list){ const when=u.du<=0?"today":u.du===1?"tomorrow":"in "+u.du+" days"; let tag,sub="";
@@ -395,7 +395,10 @@ function renderUpcoming(rd,tz,block){ const el=document.getElementById("upcoming
       sub=`<div class="uc-s"><span>Candles · ${u.bDisp}</span><b>${fmt(u.begin,tz)}</b></div>`+
           `<div class="uc-s"><span>${u.endLabel} · ${u.eW}</span><b>${fmt(u.end,tz)}</b></div>`; }
     else if(u.type==="fast"){ tag=`<span class="uc-tag fast">Fast</span>`;
-      sub=`<div class="uc-s"><span>${u.disp}</span><b>${fmt(u.begin,tz)} – ${fmt(u.end,tz)}</b></div>`; }
+      sub=u.sameDay
+        ?`<div class="uc-s"><span>${u.beginDisp}</span><b>${fmt(u.begin,tz)} – ${fmt(u.end,tz)}</b></div>`
+        :`<div class="uc-s"><span>Begins · ${u.beginDisp}</span><b>${fmt(u.begin,tz)}</b></div>`+
+         `<div class="uc-s"><span>Ends · ${u.endDisp}</span><b>${fmt(u.end,tz)}</b></div>`; }
     else { tag=`<span class="uc-tag min">Minor</span>`; sub=`<div class="uc-s"><span>${u.disp}</span><b></b></div>`; }
     h+=`<div class="uc-i"><div class="uc-top">${tag}<span class="uc-n">${u.en}<span class="he">${u.he}</span></span><span class="uc-when">${when}</span></div>${sub}</div>`; }
   el.innerHTML=h; }
@@ -518,11 +521,11 @@ function render(){
     return `<div class="${cls}${nx}${past}"><span class="lab"><span class="en">${r[1]}</span><span class="hn he">${r[2]}</span></span><span class="t">${fmt(r[3],tz)}</span></div>`;
   }).join("");
 
-  const fastShown=renderFast(rdCivil,tz);
+  const fastRd=renderFast(rdCivil,tz); const fastShown=(fastRd!==null);
   const block=renderPanel(rdCivil,tz);
   const minorShown=renderMinor(rdCivil,tz);
   const blockDates=new Set(); if(block){ for(let d=block.start;d<=block.end;d++)blockDates.add(d); }
-  renderUpcoming(rdCivil,tz,blockDates);
+  renderUpcoming(rdCivil,tz,blockDates,fastRd);
   // ordering: fasts / Shabbat & Yom-Tov / minor holidays surface near the top on erev + day-of
   const stack=document.getElementById("stack"), todaySec=document.getElementById("todaySec"),
         panel=document.getElementById("panel"), fastPanel=document.getElementById("fastPanel"),
