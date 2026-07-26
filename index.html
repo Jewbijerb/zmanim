@@ -363,7 +363,7 @@ function buildUpcoming(rd,block,skipFastRd){
   if(nextYT>0){const h=hebFromFixed(nextYT), name=YOMTOV[h.m+"-"+h.d]; let e=nextYT; while(isRestrictedRD(e+1))e++;
     out.push({type:"yomtov",en:name,he:YOMTOV_HE[name]||"",du:(nextYT-1)-rd,
       bW:wk3(nextYT-1),bDisp:mDisp(nextYT-1),begin:zAt(nextYT-1).candle,
-      eW:wk3(e),endLabel:(isShabbatRD(e)?"Shabbat Ends":name+" Ends"),end:zAt(e).havdala});}
+      eDisp:mDisp(e),endLabel:(isShabbatRD(e)?"Shabbat Ends":name+" Ends"),end:zAt(e).havdala});}
   return out;
 }
 function renderFast(rd,tz){ const el=document.getElementById("fastPanel");
@@ -393,7 +393,7 @@ function renderUpcoming(rd,tz,block,skipFastRd){ const el=document.getElementByI
   for(const u of list){ const when=u.du<=0?"today":u.du===1?"tomorrow":"in "+u.du+" days"; let tag,sub="";
     if(u.type==="yomtov"){ tag=`<span class="uc-tag yt">Yom Tov</span>`;
       sub=`<div class="uc-s"><span>Candles · ${u.bDisp}</span><b>${fmt(u.begin,tz)}</b></div>`+
-          `<div class="uc-s"><span>${u.endLabel} · ${u.eW}</span><b>${fmt(u.end,tz)}</b></div>`; }
+          `<div class="uc-s"><span>${u.endLabel} · ${u.eDisp}</span><b>${fmt(u.end,tz)}</b></div>`; }
     else if(u.type==="fast"){ tag=`<span class="uc-tag fast">Fast</span>`;
       sub=u.sameDay
         ?`<div class="uc-s"><span>${u.beginDisp}</span><b>${fmt(u.begin,tz)} – ${fmt(u.end,tz)}</b></div>`
