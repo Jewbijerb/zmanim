@@ -473,7 +473,9 @@ function zipLookup(zip){
 }
 
 /* ---------- state ---------- */
-let LOC=JSON.parse(localStorage.getItem("zmanim_loc")||"null")||{name:"Leander, TX",lat:30.5788,lon:-97.8531,tz:"America/Chicago"};
+function loadLoc(){ try{ return JSON.parse(localStorage.getItem("zmanim_loc")||"null"); }catch(e){ return null; } }
+function saveLoc(){ try{ localStorage.setItem("zmanim_loc",JSON.stringify(LOC)); }catch(e){} }
+let LOC=loadLoc()||{name:"Leander, TX",lat:30.5788,lon:-97.8531,tz:"America/Chicago"};
 let VIEW=null; // {y,m,d} being browsed; null = live today
 const WKDAYS=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
 const GMON=["","January","February","March","April","May","June","July","August","September","October","November","December"];
@@ -585,7 +587,7 @@ function renderPanel(todayRd,tz){
 /* ---------- location search ---------- */
 function openSheet(){document.getElementById("sheet").classList.add("open");document.getElementById("q").focus();}
 function closeSheet(){document.getElementById("sheet").classList.remove("open");}
-function pick(name,lat,lon,tz){ LOC={name,lat,lon,tz}; localStorage.setItem("zmanim_loc",JSON.stringify(LOC)); closeSheet(); render(); }
+function pick(name,lat,lon,tz){ LOC={name,lat,lon,tz}; saveLoc(); closeSheet(); render(); }
 function search(q){
   q=q.trim(); const res=document.getElementById("results");
   if(!q){res.innerHTML="";return;}
