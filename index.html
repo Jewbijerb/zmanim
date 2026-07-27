@@ -336,6 +336,10 @@ const YOMTOV_HE={ "Rosh Hashanah":"ראש השנה","Yom Kippur":"יום כיפ�
 function yomTov(hy,hm,hd){ return YOMTOV[hm+"-"+hd]||null; }
 function isShabbatRD(rd){ return mod(rd,7)===6; } // RD mod 7: 6 == Saturday (RD 1 = Mon)
 function isRestrictedRD(rd){ if(isShabbatRD(rd))return true; const h=hebFromFixed(rd); return !!yomTov(h.y,h.m,h.d); }
+// Chol HaMoed (diaspora): Pesach = Nisan 17-20, Sukkot = Tishrei 17-21
+function isCholHamoed(rd){ const h=hebFromFixed(rd); return (h.m===1&&h.d>=17&&h.d<=20)||(h.m===7&&h.d>=17&&h.d<=21); }
+// no tefillin worn on Shabbat, Yom Tov, or Chol HaMoed
+function noTefillin(rd){ return isRestrictedRD(rd)||isCholHamoed(rd); }
 const MINOR={ "9-25":"Chanukah","11-15":"Tu BiShvat","12-14":"Purim","2-14":"Pesach Sheni","2-18":"Lag BaOmer","5-15":"Tu B'Av" };
 const MINOR_HE={"Chanukah":"חנוכה","Tu BiShvat":"ט״ו בשבט","Purim":"פורים","Pesach Sheni":"פסח שני","Lag BaOmer":"ל״ג בעומר","Tu B'Av":"ט״ו באב"};
 function ymd(rd){const g=fixedToGreg(rd);return g.y+"-"+String(g.m).padStart(2,"0")+"-"+String(g.d).padStart(2,"0");}
@@ -504,9 +508,10 @@ function render(){
   const yt=yomTov(h.y,h.m,h.d), mn=MINOR[h.m+"-"+h.d];
   document.getElementById("dayLabel").textContent=yt||mn||"";
 
+  const talOnly=noTefillin(rdCivil);
   const rows=[
     ["dawn","Dawn","עלות השחר",z.dawn,0],
-    ["mishe","Earliest Tallit &amp; Tefillin","משיכיר",z.mishe,1],
+    ["mishe",talOnly?"Earliest Tallit":"Earliest Tallit &amp; Tefillin","משיכיר",z.mishe,1],
     ["sunrise","Sunrise","הנץ החמה",z.sunrise,1],
     ["shema","Latest Shema","סוף זמן ק״ש",z.shema,1],
     ["shach","Latest Shacharit","סוף זמן תפילה",z.shach,1],
