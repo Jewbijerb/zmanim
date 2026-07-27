@@ -229,6 +229,11 @@ function sunEvent(y,m,d,lat,lon,altDeg,rising){
 /* format a Date in a given IANA tz -> "6:44 AM" */
 function fmt(dt,tz){ if(!dt) return "—";
   return new Intl.DateTimeFormat("en-US",{timeZone:tz,hour:"numeric",minute:"2-digit",hour12:true}).format(dt); }
+/* round a Date to the whole minute — "floor" for latest-deadline zmanim (never show a deadline late), "round" for the rest */
+function rMin(dt,mode){ if(!dt) return null; const ms=dt.getTime(), r=ms%60000, base=ms-r;
+  if(mode==="floor") return new Date(base);
+  if(mode==="ceil") return new Date(r>0?base+60000:base);
+  return new Date(r>=30000?base+60000:base); }
 
 /* compute the six + refs for a location on a given local calendar date */
 function zmanimFor(y,m,d,lat,lon){
@@ -237,15 +242,23 @@ function zmanimFor(y,m,d,lat,lon){
   const dawn=sunEvent(y,m,d,lat,lon,-16.9,true);    // alos 16.9°
   const mishe=sunEvent(y,m,d,lat,lon,-10.2,true);   // misheyakir 10.2°
   const night=sunEvent(y,m,d,lat,lon,-8.5,false);   // nightfall/havdalah 8.5°
+  // Alter Rebbe (Baal HaTanya) "netz amiti" — sun 1.583° below horizon — is the basis
+  // for the temporal (proportional) hours used by Chabad for shema/tefilla/mincha.
+  const srT=sunEvent(y,m,d,lat,lon,-1.583,true), ssT=sunEvent(y,m,d,lat,lon,-1.583,false);
   let shema=null,shach=null,mincha=null,candle=null;
-  if(sr&&ss){
-    const ph=(ss-sr)/12; // proportional hour ms
-    shema=new Date(sr.getTime()+3*ph);
-    shach=new Date(sr.getTime()+4*ph);
-    mincha=new Date(sr.getTime()+6.5*ph);
-    candle=new Date(ss.getTime()-18*60000);
+  if(srT&&ssT){
+    const ph=(ssT-srT)/12; // temporal hour (ms), Baal HaTanya basis
+    shema=new Date(srT.getTime()+3*ph);
+    shach=new Date(srT.getTime()+4*ph);
+    mincha=new Date(srT.getTime()+6.5*ph);
   }
-  return {dawn,mishe,sunrise:sr,shema,shach,mincha,sunset:ss,candle,havdala:night,nightfall:night};
+  if(ss) candle=new Date(ss.getTime()-18*60000);
+  return {
+    dawn:rMin(dawn,"round"), mishe:rMin(mishe,"round"), sunrise:rMin(sr,"round"),
+    shema:rMin(shema,"floor"), shach:rMin(shach,"floor"), mincha:rMin(mincha,"round"),
+    sunset:rMin(ss,"round"), candle:rMin(candle,"floor"),
+    havdala:rMin(night,"round"), nightfall:rMin(night,"round")
+  };
 }
 
 /* ---------- Hebrew calendar (arithmetic, Dershowitz-Reingold) ---------- */
@@ -557,7 +570,8 @@ function render(){
   document.getElementById("study").innerHTML=st;
 
   const c=document.getElementById("clock");
-  c.textContent=new Intl.DateTimeFormat("en-US",{timeZone:tz,hour:"numeric",minute:"2-digit",second:"2-digit",hour12:true}).format(now)+" · "+tz.split("/").pop().replace(/_/g," ");
+  const tzAbbr=(new Intl.DateTimeFormat("en-US",{timeZone:tz,timeZoneName:"short"}).formatToParts(now).find(p=>p.type==="timeZoneName")||{}).value||"";
+  c.textContent=new Intl.DateTimeFormat("en-US",{timeZone:tz,hour:"numeric",minute:"2-digit",second:"2-digit",hour12:true}).format(now)+(tzAbbr?" · "+tzAbbr:"");
 }
 
 function renderPanel(todayRd,tz){
